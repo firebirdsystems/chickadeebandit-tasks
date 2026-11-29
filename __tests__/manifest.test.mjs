@@ -427,6 +427,32 @@ describe.skipIf(!manifest.automation_actions)("automation_actions match the migr
 // migrations. Both failures land at install/publish time rather than in review,
 // so they are asserted here.
 
+// `may_name_others` lets any member's event, a child's included, put a task on
+// someone else's private list. So the words must be ours, never the event's.
+describe("an action that may name others takes no free text", () => {
+  const actions = manifest.automation_actions;
+
+  it("is only the fixed-wording request action", () => {
+    const open = Object.keys(actions).filter((id) => actions[id].may_name_others !== undefined);
+    expect(open).toEqual(["create_request_task"]);
+    const { assignee_id, ...rest } = actions.create_request_task.params;
+    expect(assignee_id.type).toBe("member");
+    for (const [name, spec] of Object.entries(rest)) {
+      expect(spec.type, name).toBe("text");
+      expect(spec.options?.length, name).toBeGreaterThan(0);
+    }
+  });
+
+  it("is what the borrowing and reimbursement rules use, with words it accepts", () => {
+    const rules = manifest.suggested_automations.filter((s) => s.action_id === "create_request_task");
+    expect(rules.map((s) => s.trigger_event).sort()).toEqual(["borrowing.requested", "expense.reimbursement_requested"]);
+    for (const rule of rules) {
+      expect(rule.param_map.request.kind).toBe("const");
+      expect(actions.create_request_task.params.request.options).toContain(rule.param_map.request.value);
+    }
+  });
+});
+
 describe("retention matches the migrations", () => {
   const retain = manifest.retention.tasks;
   const schema = migrationSchema();

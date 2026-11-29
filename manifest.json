@@ -76,7 +76,7 @@
   "automation_actions": {
     "create_task": {
       "title": "Add a task for a member",
-      "description": "Create a task on someone's list when another app's event fires — a reimbursement to settle, a care task to run, a borrowing request to answer.",
+      "description": "Create a task on someone's list when another app's event fires — a care task to run, a project to-do, a missed dose to check on.",
       "params": {
         "assignee_id": { "type": "member", "label": "Who it's for", "required": true },
         "title": { "type": "text", "label": "Task title", "required": true },
@@ -94,6 +94,36 @@
             "notes": ":notes",
             "assignee_id": ":assignee_id",
             "priority": ":priority",
+            "created_by": "automation",
+            "created_at": "$now",
+            "updated_at": "$now",
+            "source_event_id": "$event_id"
+          }
+        }
+      ]
+    },
+    "create_request_task": {
+      "title": "Add a task to answer a request",
+      "description": "Put a request on someone's list, whoever made it: a reimbursement to settle, a borrowing request to answer. The wording is fixed, because anyone's event can add it to another member's list.",
+      "may_name_others": true,
+      "params": {
+        "assignee_id": { "type": "member", "label": "Who it's for", "required": true },
+        "request": {
+          "type": "text",
+          "label": "Task",
+          "required": true,
+          "options": ["Answer a borrowing request", "Reimburse a shared expense"]
+        }
+      },
+      "dedupe": { "table": "tasks", "column": "source_event_id" },
+      "steps": [
+        {
+          "op": "insert",
+          "table": "tasks",
+          "values": {
+            "id": "$uuid",
+            "title": ":request",
+            "assignee_id": ":assignee_id",
             "created_by": "automation",
             "created_at": "$now",
             "updated_at": "$now",
@@ -120,10 +150,10 @@
       "description": "A reimbursement request in the expense splitter becomes a task for whoever owes the money, so it doesn't sit in a list nobody opens.",
       "trigger_event": "expense.reimbursement_requested",
       "target_app_id": "tasks",
-      "action_id": "create_task",
+      "action_id": "create_request_task",
       "param_map": {
         "assignee_id": { "kind": "payload_field", "value": "payer_id" },
-        "title": { "kind": "const", "value": "Reimburse a shared expense" }
+        "request": { "kind": "const", "value": "Reimburse a shared expense" }
       }
     },
     {
@@ -131,10 +161,10 @@
       "description": "A borrowing request becomes a task for the lender, so a request nobody noticed doesn't quietly expire.",
       "trigger_event": "borrowing.requested",
       "target_app_id": "tasks",
-      "action_id": "create_task",
+      "action_id": "create_request_task",
       "param_map": {
         "assignee_id": { "kind": "payload_field", "value": "lender_id" },
-        "title": { "kind": "const", "value": "Answer a borrowing request" }
+        "request": { "kind": "const", "value": "Answer a borrowing request" }
       }
     },
     {
